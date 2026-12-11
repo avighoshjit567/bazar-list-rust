@@ -1,8 +1,10 @@
 pub mod bought;
 
+use laravel::broadcast;
 use laravel::model::create;
 use laravel::prelude::*;
 
+use crate::events::ListChanged;
 use crate::http::handlers::lists;
 use crate::models::{Item, List, ListPolicy, User};
 
@@ -28,6 +30,8 @@ pub async fn store(
         ..input
     })
     .await?;
+
+    broadcast::event(ListChanged { list_id: list.id }).to_others().await?;
 
     Ok(redirect!(lists::show, &list))
 }
