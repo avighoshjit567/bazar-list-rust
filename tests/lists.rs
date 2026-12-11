@@ -130,3 +130,23 @@ async fn only_members_can_open_a_list(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn my_lists_counts_what_is_still_to_buy(app: Application) -> laravel::Result<()> {
+    let me = User::factory().create().await?;
+    let list = List::factory().with_member(&me).create().await?;
+
+    create!(Item::factory() { list: &list, adder: &me }).await?;
+    create!(Item::factory() { list: &list, adder: &me }).await?;
+    create!(Item::factory() { list: &list, adder: &me, buyer: &me, bought_at: laravel::now() }).await?;
+
+    app.get("/")
+        .acting_as(&me)
+        .await
+        .assert_inertia()
+        .first("lists", |list| {
+            list.equals("to_buy_count", 2).equals("members_count", 1).etc()
+        });
+
+    Ok(())
+}

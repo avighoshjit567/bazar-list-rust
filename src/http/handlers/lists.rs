@@ -27,6 +27,7 @@ struct ListSummary {
     name: String,
     is_owner: bool,
     members_count: u64,
+    to_buy_count: u64,
 }
 
 #[derive(Serialize)]
@@ -36,7 +37,9 @@ struct ItemRow {
     quantity: Option<String>,
     note: Option<String>,
     added_by: String,
+    added_by_id: u64,
     bought_by: Option<String>,
+    bought_by_id: Option<u64>,
     bought_at: Option<Timestamp>,
 }
 
@@ -45,6 +48,8 @@ impl From<Item> for ItemRow {
         Self {
             id: item.id,
             added_by: item.adder.name.clone(),
+            added_by_id: item.added_by,
+            bought_by_id: item.bought_by,
             bought_by: item.buyer.as_ref().map(|buyer| buyer.name.clone()),
             bought_at: item.bought_at,
             name: item.name,
@@ -59,7 +64,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let lists: Vec<ListSummary> = user
         .lists()
         .query()
-        .with_count(List::members)
+        .with_count((
+            List::members,
+            List::items.query(|items| items.filter(Item::bought_at.is_null())),
+        ))
         .order_by(List::name)
         .get()
         .await?
@@ -68,6 +76,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             id: list.id,
             is_owner: list.owner_id == user.id,
             members_count: list.members.count(),
+            to_buy_count: list.items.count(),
             name: list.name,
         })
         .collect();
