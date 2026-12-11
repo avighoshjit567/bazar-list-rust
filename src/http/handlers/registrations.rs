@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::http::handlers::welcome;
+use crate::http::handlers::lists;
 use crate::models::User;
 
 #[laravel::input]
@@ -36,5 +36,5 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<Registration>) -> larave
 
     auth.login(&user).remember(true).await?;
 
-    Ok(redirect!(welcome::show))
+    Ok(redirect!(lists::index))
 }
