@@ -1,8 +1,8 @@
-use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, join_row, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
 use laravel::str;
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::{Item, User};
 
 #[model]
 pub struct List {
@@ -17,6 +17,8 @@ pub struct List {
     pub owner: BelongsTo<User>,
     #[belongs_to_many]
     pub members: BelongsToMany<User, ListMember>,
+    #[has_many]
+    pub items: HasMany<Item>,
 }
 
 impl List {
