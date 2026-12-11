@@ -13,7 +13,7 @@ use crate::models::{Item, List, ListMember, ListPolicy, User};
 #[laravel::input(fills = List)]
 #[validate(authenticated)]
 pub struct NewList {
-    #[validate(required, max_length(60))]
+    #[validate(required, max_length(60), label = "list name")]
     pub name: String,
 }
 
