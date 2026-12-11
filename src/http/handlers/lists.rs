@@ -1,3 +1,5 @@
+pub mod items;
+
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};

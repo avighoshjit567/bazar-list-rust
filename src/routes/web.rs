@@ -15,6 +15,7 @@ pub fn routes(route: &mut Router) {
         route.get("/", lists::index);
         route.post("/lists", lists::store);
         route.get("/lists/{list}", lists::show);
+        route.post("/lists/{list}/items", lists::items::store);
         route.post("/logout", sessions::destroy);
     });
 

@@ -1,5 +1,8 @@
-import { Link } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
+import { useRef } from 'react';
 
+import Button from '../../components/Button';
+import TextField from '../../components/TextField';
 import PhoneLayout from '../../layouts/PhoneLayout';
 
 interface Item {
@@ -16,6 +19,8 @@ interface Props {
 }
 
 export default function Show({ list, items }: Props) {
+    const nameInput = useRef<HTMLInputElement>(null);
+
     return (
         <PhoneLayout>
             <header className="flex flex-col gap-1 bg-emerald-900 px-5 pt-5 pb-5 text-white">
@@ -29,6 +34,54 @@ export default function Show({ list, items }: Props) {
             </header>
 
             <main className="flex grow flex-col gap-6 px-5 py-6">
+                <Form
+                    action={`/lists/${list.id}/items`}
+                    method="post"
+                    resetOnSuccess
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => nameInput.current?.focus()}
+                    className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <TextField
+                                ref={nameInput}
+                                label="Item"
+                                name="name"
+                                placeholder="Rice"
+                                maxLength={100}
+                                required
+                                autoComplete="off"
+                                enterKeyHint="done"
+                                error={errors.name}
+                            />
+                            <div className="flex gap-3">
+                                <TextField
+                                    wrapperClassName="w-28 shrink-0"
+                                    label="Quantity"
+                                    name="quantity"
+                                    placeholder="5 kg"
+                                    maxLength={30}
+                                    autoComplete="off"
+                                    error={errors.quantity}
+                                />
+                                <TextField
+                                    wrapperClassName="min-w-0 grow"
+                                    label="Note"
+                                    name="note"
+                                    placeholder="Optional"
+                                    maxLength={200}
+                                    autoComplete="off"
+                                    error={errors.note}
+                                />
+                            </div>
+                            <Button type="submit" disabled={processing}>
+                                {processing ? 'Adding…' : 'Add item'}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+
                 {items.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center text-stone-600">
                         Nothing on this list yet.
