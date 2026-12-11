@@ -73,21 +73,23 @@ export default function Index({ lists }: Props) {
                 ) : (
                     <ul className="flex flex-col gap-3">
                         {lists.map((list) => (
-                            <li
-                                key={list.id}
-                                className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3.5"
-                            >
-                                <div className="min-w-0">
-                                    <p className="truncate text-lg font-medium">{list.name}</p>
-                                    <p className="text-sm text-stone-500">
-                                        {list.members_count === 1 ? 'Only you' : `${list.members_count} members`}
-                                    </p>
-                                </div>
-                                {list.is_owner && (
-                                    <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-900">
-                                        Owner
-                                    </span>
-                                )}
+                            <li key={list.id}>
+                                <Link
+                                    href={`/lists/${list.id}`}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3.5 active:bg-stone-100"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate text-lg font-medium">{list.name}</p>
+                                        <p className="text-sm text-stone-500">
+                                            {list.members_count === 1 ? 'Only you' : `${list.members_count} members`}
+                                        </p>
+                                    </div>
+                                    {list.is_owner && (
+                                        <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-900">
+                                            Owner
+                                        </span>
+                                    )}
+                                </Link>
                             </li>
                         ))}
                     </ul>

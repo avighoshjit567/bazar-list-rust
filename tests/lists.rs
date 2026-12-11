@@ -1,20 +1,6 @@
-use app::models::{List, ListMember, User};
-use laravel::model::{create, joined};
+use app::models::{Item, List, User};
+use laravel::model::create;
 use laravel::testing::prelude::*;
-
-async fn list_with_member(name: &str, member: &User) -> laravel::Result<List> {
-    create!(List::factory() { name })
-        .has(
-            List::members,
-            (
-                member,
-                joined!(ListMember {
-                    joined_at: laravel::now()
-                }),
-            ),
-        )
-        .await
-}
 
 #[laravel::test]
 async fn guests_cannot_see_or_create_lists(app: Application) {
@@ -33,8 +19,8 @@ async fn my_lists_shows_only_the_lists_i_belong_to(app: Application) -> laravel:
     let me = User::factory().create().await?;
     let someone_else = User::factory().create().await?;
 
-    list_with_member("Flat 3B", &me).await?;
-    list_with_member("Their family", &someone_else).await?;
+    create!(List::factory().with_member(&me) { name: "Flat 3B" }).await?;
+    create!(List::factory().with_member(&someone_else) { name: "Their family" }).await?;
 
     app.get("/")
         .acting_as(&me)
@@ -102,6 +88,45 @@ async fn a_list_needs_a_name_of_at_most_60_characters(app: Application) -> larav
         .assert_redirect_back_with_errors(&["name"]);
 
     app.assert_database_empty("lists").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_see_a_lists_items_newest_first(app: Application) -> laravel::Result<()> {
+    let me = User::factory().create().await?;
+    let list = create!(List::factory().with_member(&me) { name: "Flat 3B" }).await?;
+
+    create!(Item::factory() { list: &list, adder: &me, name: "Rice", quantity: "5 kg" }).await?;
+    create!(Item::factory() { list: &list, adder: &me, name: "Eggs", note: "The brown ones" }).await?;
+
+    app.get(format!("/lists/{}", list.id))
+        .acting_as(&me)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Lists/Show")
+        .equals("list.name", "Flat 3B")
+        .has_count("items", 2)
+        .first("items", |item| {
+            item.equals("name", "Eggs")
+                .equals("quantity", json!(null))
+                .equals("note", "The brown ones")
+                .equals("added_by", me.name.as_str())
+                .etc()
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_members_can_open_a_list(app: Application) -> laravel::Result<()> {
+    let outsider = User::factory().create().await?;
+    let list = List::factory().create().await?;
+    let url = format!("/lists/{}", list.id);
+
+    app.get(&url).await.assert_redirect_to("/login");
+    app.get(&url).acting_as(&outsider).await.assert_not_found();
 
     Ok(())
 }

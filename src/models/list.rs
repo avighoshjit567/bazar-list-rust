@@ -1,4 +1,5 @@
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
+use laravel::auth::{Access, policy};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, joined, model};
 use laravel::str;
 use laravel::time::Timestamp;
 
@@ -27,6 +28,31 @@ impl List {
     }
 }
 
+pub struct ListPolicy;
+
+#[policy]
+impl ListPolicy {
+    pub async fn view(user: &User, list: &List) -> laravel::Result<Access> {
+        Self::members_only(user, list).await
+    }
+
+    pub async fn update(user: &User, list: &List) -> laravel::Result<Access> {
+        Self::members_only(user, list).await
+    }
+}
+
+impl ListPolicy {
+    async fn members_only(user: &User, list: &List) -> laravel::Result<Access> {
+        let is_member = list.members().query().filter(User::id.eq(user.id)).exists().await?;
+
+        Ok(if is_member {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+}
+
 #[join_row(table = "list_members")]
 pub struct ListMember {
     pub joined_at: Timestamp,
@@ -42,5 +68,19 @@ impl ListFactory {
             owner: User::factory(),
             join_token: List::new_join_token(),
         })
+    }
+}
+
+impl ListFactory {
+    pub fn with_member(self, user: &User) -> Self {
+        self.has(
+            List::members,
+            (
+                user,
+                joined!(ListMember {
+                    joined_at: laravel::now()
+                }),
+            ),
+        )
     }
 }

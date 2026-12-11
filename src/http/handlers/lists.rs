@@ -4,8 +4,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, joined};
 use laravel::prelude::*;
 use serde::Serialize;
+use serde_json::json;
 
-use crate::models::{List, ListMember, User};
+use crate::models::{Item, List, ListMember, ListPolicy, User};
 
 #[laravel::input(fills = List)]
 #[validate(authenticated)]
@@ -20,6 +21,15 @@ struct ListSummary {
     name: String,
     is_owner: bool,
     members_count: u64,
+}
+
+#[derive(Serialize)]
+struct ItemRow {
+    id: u64,
+    name: String,
+    quantity: Option<String>,
+    note: Option<String>,
+    added_by: String,
 }
 
 #[laravel::auth::page(home)]
@@ -43,6 +53,33 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     head::merge(Head::new().title("My lists"));
 
     Ok(inertia::render("Lists/Index", props! { lists }))
+}
+
+pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page> {
+    user.authorize(ListPolicy::view, &list).await?;
+
+    let items: Vec<ItemRow> = list
+        .items()
+        .with(Item::adder)
+        .order_by(Item::id.desc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|item| ItemRow {
+            id: item.id,
+            added_by: item.adder.name.clone(),
+            name: item.name,
+            quantity: item.quantity,
+            note: item.note,
+        })
+        .collect();
+
+    head::merge(Head::new().title(&list.name));
+
+    Ok(inertia::render(
+        "Lists/Show",
+        props! { list => json!({ "id": list.id, "name": list.name }), items },
+    ))
 }
 
 pub async fn store(

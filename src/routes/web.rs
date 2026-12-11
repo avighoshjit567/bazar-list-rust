@@ -14,6 +14,7 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/", lists::index);
         route.post("/lists", lists::store);
+        route.get("/lists/{list}", lists::show);
         route.post("/logout", sessions::destroy);
     });
 
