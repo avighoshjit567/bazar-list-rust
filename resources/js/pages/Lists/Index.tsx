@@ -1,4 +1,5 @@
-import { Form, Link, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import Button from '../../components/Button';
 import PhoneLayout from '../../layouts/PhoneLayout';
@@ -8,6 +9,7 @@ interface ListSummary {
     name: string;
     is_owner: boolean;
     members_count: number;
+    to_buy_count: number;
 }
 
 interface Props {
@@ -16,6 +18,14 @@ interface Props {
 
 export default function Index({ lists }: Props) {
     const { auth } = usePage().props;
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    function logOut() {
+        router.post('/logout', undefined, {
+            onStart: () => setLoggingOut(true),
+            onFinish: () => setLoggingOut(false),
+        });
+    }
 
     return (
         <PhoneLayout>
@@ -24,14 +34,14 @@ export default function Index({ lists }: Props) {
                     <h1 className="font-serif text-3xl">My lists</h1>
                     <p className="truncate text-sm text-emerald-100">{auth.user?.name}</p>
                 </div>
-                <Link
-                    href="/logout"
-                    method="post"
-                    as="button"
-                    className="shrink-0 rounded-lg border border-white/30 px-3 py-2 text-sm font-medium active:bg-white/10"
+                <button
+                    type="button"
+                    onClick={logOut}
+                    disabled={loggingOut}
+                    className="shrink-0 rounded-lg border border-white/30 px-3 py-2 text-sm font-medium active:bg-white/10 disabled:opacity-60"
                 >
-                    Log out
-                </Link>
+                    {loggingOut ? 'Logging out…' : 'Log out'}
+                </button>
             </header>
 
             <main className="flex grow flex-col gap-6 px-5 py-6">
@@ -49,12 +59,13 @@ export default function Index({ lists }: Props) {
                                     maxLength={60}
                                     required
                                     autoComplete="off"
+                                    autoCapitalize="sentences"
                                     aria-invalid={errors.name ? true : undefined}
                                     aria-describedby={errors.name ? 'name-error' : undefined}
                                     className="h-12 min-w-0 grow rounded-xl border border-stone-300 bg-white px-4 text-base outline-none placeholder:text-stone-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 aria-invalid:border-red-600"
                                 />
                                 <Button type="submit" disabled={processing} className="shrink-0">
-                                    Create
+                                    {processing ? 'Creating…' : 'Create'}
                                 </Button>
                             </div>
                             {errors.name && (
@@ -67,9 +78,13 @@ export default function Index({ lists }: Props) {
                 </Form>
 
                 {lists.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center text-stone-600">
-                        You have no lists yet. Create your first one above.
-                    </p>
+                    <div className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center">
+                        <p className="font-serif text-2xl">No lists yet</p>
+                        <p className="mt-1 text-stone-600">
+                            Create one above for your flat, family or mess. Then share its link so everyone can add to
+                            it.
+                        </p>
+                    </div>
                 ) : (
                     <ul className="flex flex-col gap-3">
                         {lists.map((list) => (
@@ -81,6 +96,8 @@ export default function Index({ lists }: Props) {
                                     <div className="min-w-0">
                                         <p className="truncate text-lg font-medium">{list.name}</p>
                                         <p className="text-sm text-stone-500">
+                                            {list.to_buy_count === 0 ? 'Nothing to buy' : `${list.to_buy_count} to buy`}
+                                            {' · '}
                                             {list.members_count === 1 ? 'Only you' : `${list.members_count} members`}
                                         </p>
                                     </div>

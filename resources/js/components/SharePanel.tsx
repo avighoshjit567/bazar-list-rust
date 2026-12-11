@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props {
     listName: string;
@@ -10,6 +10,16 @@ export default function SharePanel({ listName, joinUrl, members }: Props) {
     const linkInput = useRef<HTMLInputElement>(null);
     const [copied, setCopied] = useState(false);
     const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+    useEffect(() => {
+        if (!copied) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setCopied(false), 2000);
+
+        return () => window.clearTimeout(timer);
+    }, [copied]);
 
     async function copy() {
         try {

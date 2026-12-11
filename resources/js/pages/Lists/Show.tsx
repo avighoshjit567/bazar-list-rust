@@ -1,20 +1,13 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
 import Button from '../../components/Button';
+import ItemCard from '../../components/ItemCard';
+import type { Item } from '../../components/ItemCard';
+import LiveStatus from '../../components/LiveStatus';
 import SharePanel from '../../components/SharePanel';
 import TextField from '../../components/TextField';
 import PhoneLayout from '../../layouts/PhoneLayout';
-
-interface Item {
-    id: number;
-    name: string;
-    quantity: string | null;
-    note: string | null;
-    added_by: string;
-    bought_by: string | null;
-    bought_at: string | null;
-}
 
 interface Props {
     list: { id: number; name: string };
@@ -24,16 +17,25 @@ interface Props {
     join_url: string;
 }
 
-const boughtTime = new Intl.DateTimeFormat(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-});
-
 export default function Show({ list, items, bought, members, join_url }: Props) {
+    const me = usePage().props.auth.user?.id;
     const nameInput = useRef<HTMLInputElement>(null);
     const [sharing, setSharing] = useState(false);
+    const [clearing, setClearing] = useState(false);
+
+    function invite() {
+        setSharing(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clearBought() {
+        router.delete(`/lists/${list.id}/bought-items`, {
+            preserveScroll: true,
+            onBefore: () => window.confirm('Remove all bought items from this list?'),
+            onStart: () => setClearing(true),
+            onFinish: () => setClearing(false),
+        });
+    }
 
     return (
         <PhoneLayout>
@@ -59,6 +61,8 @@ export default function Show({ list, items, bought, members, join_url }: Props) 
 
             {sharing && <SharePanel listName={list.name} joinUrl={join_url} members={members} />}
 
+            <LiveStatus />
+
             <main className="flex grow flex-col gap-6 px-5 py-6">
                 <Form
                     action={`/lists/${list.id}/items`}
@@ -78,6 +82,7 @@ export default function Show({ list, items, bought, members, join_url }: Props) 
                                 maxLength={100}
                                 required
                                 autoComplete="off"
+                                autoCapitalize="sentences"
                                 enterKeyHint="done"
                                 error={errors.name}
                             />
@@ -89,6 +94,7 @@ export default function Show({ list, items, bought, members, join_url }: Props) 
                                     placeholder="5 kg"
                                     maxLength={30}
                                     autoComplete="off"
+                                    autoCapitalize="none"
                                     error={errors.quantity}
                                 />
                                 <TextField
@@ -112,42 +118,31 @@ export default function Show({ list, items, bought, members, join_url }: Props) 
                     <h2 id="to-buy-heading" className="text-sm font-semibold tracking-wide text-stone-500 uppercase">
                         To buy ({items.length})
                     </h2>
-                    {items.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center text-stone-600">
-                            {bought.length === 0 ? 'Nothing on this list yet.' : 'Everything is bought.'}
-                        </p>
-                    ) : (
+                    {items.length > 0 ? (
                         <ul className="flex flex-col gap-3">
                             {items.map((item) => (
-                                <li
-                                    key={item.id}
-                                    className="flex items-start gap-1 rounded-xl border border-stone-200 bg-white py-2 pr-4 pl-1"
-                                >
-                                    <Link
-                                        href={`/lists/${list.id}/items/${item.id}/bought`}
-                                        method="post"
-                                        as="button"
-                                        preserveScroll
-                                        aria-label={`Mark ${item.name} as bought`}
-                                        className="flex size-11 shrink-0 items-center justify-center rounded-full active:bg-stone-100"
-                                    >
-                                        <span className="size-6 rounded-full border-2 border-stone-400" />
-                                    </Link>
-                                    <div className="min-w-0 grow py-1.5">
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <p className="min-w-0 text-lg font-medium break-words">{item.name}</p>
-                                            {item.quantity && (
-                                                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-sm font-medium text-stone-700">
-                                                    {item.quantity}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {item.note && <p className="mt-0.5 break-words text-stone-600">{item.note}</p>}
-                                        <p className="mt-1 text-sm text-stone-500">Added by {item.added_by}</p>
-                                    </div>
-                                </li>
+                                <ItemCard key={item.id} listId={list.id} item={item} me={me} />
                             ))}
                         </ul>
+                    ) : bought.length > 0 ? (
+                        <div className="rounded-xl border border-dashed border-emerald-700/40 bg-emerald-50 px-4 py-7 text-center">
+                            <p className="font-serif text-2xl text-emerald-950">All bought</p>
+                            <p className="mt-1 text-stone-700">Everything on this list is ticked off.</p>
+                        </div>
+                    ) : (
+                        <div className="rounded-xl border border-dashed border-stone-300 px-4 py-7 text-center">
+                            <p className="font-serif text-2xl">Nothing to buy yet</p>
+                            <p className="mt-1 text-stone-600">Add the first item above.</p>
+                            {members.length === 1 && !sharing && (
+                                <button
+                                    type="button"
+                                    onClick={invite}
+                                    className="mt-3 rounded-lg px-3 py-2 font-medium text-emerald-800 underline underline-offset-4 active:bg-emerald-50"
+                                >
+                                    Invite your household
+                                </button>
+                            )}
+                        </div>
                     )}
                 </section>
 
@@ -160,50 +155,18 @@ export default function Show({ list, items, bought, members, join_url }: Props) 
                             >
                                 Bought ({bought.length})
                             </h2>
-                            <Link
-                                href={`/lists/${list.id}/bought-items`}
-                                method="delete"
-                                as="button"
-                                preserveScroll
-                                onBefore={() => window.confirm('Remove all bought items from this list?')}
-                                className="rounded-lg px-2 py-1.5 text-sm font-medium text-red-800 underline underline-offset-4 active:bg-red-50"
+                            <button
+                                type="button"
+                                onClick={clearBought}
+                                disabled={clearing}
+                                className="rounded-lg px-2 py-1.5 text-sm font-medium text-red-800 underline underline-offset-4 active:bg-red-50 disabled:opacity-60"
                             >
-                                Clear bought
-                            </Link>
+                                {clearing ? 'Clearing…' : 'Clear bought'}
+                            </button>
                         </div>
                         <ul className="flex flex-col gap-3">
                             {bought.map((item) => (
-                                <li
-                                    key={item.id}
-                                    className="flex items-start gap-1 rounded-xl border border-stone-200 bg-stone-100 py-2 pr-4 pl-1"
-                                >
-                                    <Link
-                                        href={`/lists/${list.id}/items/${item.id}/bought`}
-                                        method="delete"
-                                        as="button"
-                                        preserveScroll
-                                        aria-label={`Mark ${item.name} as not bought`}
-                                        className="flex size-11 shrink-0 items-center justify-center rounded-full active:bg-stone-200"
-                                    >
-                                        <span className="flex size-6 items-center justify-center rounded-full bg-emerald-800 text-sm font-bold text-white">
-                                            ✓
-                                        </span>
-                                    </Link>
-                                    <div className="min-w-0 grow py-1.5">
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <p className="min-w-0 text-lg break-words text-stone-500 line-through">
-                                                {item.name}
-                                            </p>
-                                            {item.quantity && (
-                                                <span className="shrink-0 text-sm text-stone-500">{item.quantity}</span>
-                                            )}
-                                        </div>
-                                        <p className="mt-0.5 text-sm text-stone-600">
-                                            Bought by {item.bought_by ?? 'a former member'}
-                                            {item.bought_at && ` · ${boughtTime.format(new Date(item.bought_at))}`}
-                                        </p>
-                                    </div>
-                                </li>
+                                <ItemCard key={item.id} listId={list.id} item={item} me={me} />
                             ))}
                         </ul>
                     </section>
