@@ -91,10 +91,18 @@ async fn clearing_removes_only_this_lists_bought_items(app: Application) -> lara
     let bought_elsewhere =
         create!(Item::factory() { list: &other_list, adder: &me, buyer: &me, bought_at: laravel::now() }).await?;
 
-    app.delete(format!("/lists/{}/bought-items", list.id))
+    let cleared = app
+        .delete(format!("/lists/{}/bought-items", list.id))
         .acting_as(&me)
+        .await;
+    cleared.assert_redirect_to(format!("/lists/{}", list.id));
+
+    app.get(format!("/lists/{}", list.id))
+        .acting_as(&me)
+        .with_cookies_from(&cleared)
         .await
-        .assert_redirect_to(format!("/lists/{}", list.id));
+        .assert_inertia()
+        .flash("toast", "Removed 1 bought item.");
 
     app.assert_model_missing(&bought).await;
     app.assert_model_exists(&still_needed).await;

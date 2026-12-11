@@ -74,6 +74,7 @@ async fn every_change_to_a_list_is_broadcast_on_its_channel(app: Application) ->
         .assert_redirect();
     app.post(&item_url).acting_as(&me).await.assert_redirect();
     app.delete(&item_url).acting_as(&me).await.assert_redirect();
+    app.post(&item_url).acting_as(&me).await.assert_redirect();
     app.delete(format!("/lists/{}/bought-items", list.id))
         .acting_as(&me)
         .await
@@ -83,7 +84,7 @@ async fn every_change_to_a_list_is_broadcast_on_its_channel(app: Application) ->
         .await
         .assert_redirect();
 
-    broadcasts.assert_broadcasted_times::<ListChanged>(5);
+    broadcasts.assert_broadcasted_times::<ListChanged>(6);
     broadcasts.assert_broadcasted_where::<ListChanged>(|event| event.channels == [channel.as_str()]);
 
     Ok(())
@@ -108,6 +109,10 @@ async fn nothing_is_broadcast_when_nothing_changes(app: Application) -> laravel:
         .await
         .assert_not_found();
     app.get(format!("/join/{}", list.join_token))
+        .acting_as(&me)
+        .await
+        .assert_redirect();
+    app.delete(format!("/lists/{}/bought-items", list.id))
         .acting_as(&me)
         .await
         .assert_redirect();
