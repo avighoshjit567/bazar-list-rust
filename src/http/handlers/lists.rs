@@ -1,8 +1,6 @@
 pub mod bought_items;
 pub mod items;
 
-use std::cmp::Reverse;
-
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
@@ -12,6 +10,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::events::ListChanged;
 use crate::http::handlers::joins;
 use crate::models::{Item, List, ListPolicy, User};
 
@@ -81,26 +80,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page> {
     user.authorize(ListPolicy::view, &list).await?;
 
-    let (mut bought, to_buy): (Vec<Item>, Vec<Item>) = list
-        .items()
-        .with((Item::adder, Item::buyer))
-        .order_by(Item::id.desc())
-        .get()
-        .await?
-        .into_iter()
-        .partition(|item| item.bought_at.is_some());
-
-    bought.sort_by_key(|item| Reverse(item.bought_at));
-
-    let members: Vec<String> = list
-        .members()
-        .query()
-        .order_by(User::name)
-        .get()
-        .await?
-        .into_iter()
-        .map(|member| member.name)
-        .collect();
+    let changed = ListChanged { list_id: list.id };
+    let (first, second, third) = (list.clone(), list.clone(), list.clone());
 
     head::merge(Head::new().title(&list.name));
 
@@ -108,12 +89,42 @@ pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page
         "Lists/Show",
         props! {
             list => json!({ "id": list.id, "name": list.name }),
-            items => to_buy.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
-            bought => bought.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
-            members,
             join_url => route!(joins::store, &list)?,
+            items => inertia::lazy(async move || to_buy(&first).await).live(inertia::on(&changed)?),
+            bought => inertia::lazy(async move || bought(&second).await).live(inertia::on(&changed)?),
+            members => inertia::lazy(async move || member_names(&third).await).live(inertia::on(&changed)?),
         },
     ))
+}
+
+async fn to_buy(list: &List) -> laravel::Result<Vec<ItemRow>> {
+    let items = list
+        .items()
+        .filter(Item::bought_at.is_null())
+        .with((Item::adder, Item::buyer))
+        .order_by(Item::id.desc())
+        .get()
+        .await?;
+
+    Ok(items.into_iter().map(ItemRow::from).collect())
+}
+
+async fn bought(list: &List) -> laravel::Result<Vec<ItemRow>> {
+    let items = list
+        .items()
+        .filter(Item::bought_at.is_not_null())
+        .with((Item::adder, Item::buyer))
+        .order_by(Item::bought_at.desc())
+        .get()
+        .await?;
+
+    Ok(items.into_iter().map(ItemRow::from).collect())
+}
+
+async fn member_names(list: &List) -> laravel::Result<Vec<String>> {
+    let members = list.members().query().order_by(User::name).get().await?;
+
+    Ok(members.into_iter().map(|member| member.name).collect())
 }
 
 pub async fn store(
