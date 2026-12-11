@@ -3,12 +3,12 @@ pub mod items;
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
-use laravel::model::{create, joined};
+use laravel::model::create;
 use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::models::{Item, List, ListMember, ListPolicy, User};
+use crate::models::{Item, List, ListPolicy, User};
 
 #[laravel::input(fills = List)]
 #[validate(authenticated)]
@@ -96,14 +96,7 @@ pub async fn store(
         })
         .await?;
 
-        list.members()
-            .attach((
-                &user,
-                joined!(ListMember {
-                    joined_at: laravel::now()
-                }),
-            ))
-            .await
+        list.add_member(&user).await
     })
     .await?;
 

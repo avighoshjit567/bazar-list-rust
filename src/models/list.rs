@@ -26,6 +26,32 @@ impl List {
     pub fn new_join_token() -> String {
         str::random(32)
     }
+
+    pub async fn has_member(&self, user: &User) -> laravel::Result<bool> {
+        self.members().query().filter(User::id.eq(user.id)).exists().await
+    }
+
+    pub async fn add_member(&self, user: &User) -> laravel::Result<Membership> {
+        if self.has_member(user).await? {
+            return Ok(Membership::AlreadyMember);
+        }
+
+        self.members()
+            .attach((
+                user,
+                joined!(ListMember {
+                    joined_at: laravel::now()
+                }),
+            ))
+            .await?;
+
+        Ok(Membership::Joined)
+    }
+}
+
+pub enum Membership {
+    Joined,
+    AlreadyMember,
 }
 
 pub struct ListPolicy;
@@ -43,9 +69,7 @@ impl ListPolicy {
 
 impl ListPolicy {
     async fn members_only(user: &User, list: &List) -> laravel::Result<Access> {
-        let is_member = list.members().query().filter(User::id.eq(user.id)).exists().await?;
-
-        Ok(if is_member {
+        Ok(if list.has_member(user).await? {
             Access::allow()
         } else {
             Access::deny_as_not_found()
