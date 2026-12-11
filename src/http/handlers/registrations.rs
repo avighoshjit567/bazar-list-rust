@@ -36,5 +36,5 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<Registration>) -> larave
 
     auth.login(&user).remember(true).await?;
 
-    Ok(redirect!(lists::index))
+    Ok(Redirect::intended(lists::index, ()))
 }

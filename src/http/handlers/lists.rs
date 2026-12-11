@@ -12,6 +12,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::http::handlers::joins;
 use crate::models::{Item, List, ListPolicy, User};
 
 #[laravel::input(fills = List)]
@@ -91,6 +92,16 @@ pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page
 
     bought.sort_by_key(|item| Reverse(item.bought_at));
 
+    let members: Vec<String> = list
+        .members()
+        .query()
+        .order_by(User::name)
+        .get()
+        .await?
+        .into_iter()
+        .map(|member| member.name)
+        .collect();
+
     head::merge(Head::new().title(&list.name));
 
     Ok(inertia::render(
@@ -99,6 +110,8 @@ pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page
             list => json!({ "id": list.id, "name": list.name }),
             items => to_buy.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
             bought => bought.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
+            members,
+            join_url => route!(joins::store, &list)?,
         },
     ))
 }

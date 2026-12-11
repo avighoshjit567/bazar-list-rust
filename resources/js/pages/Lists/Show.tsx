@@ -1,7 +1,8 @@
 import { Form, Link } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import Button from '../../components/Button';
+import SharePanel from '../../components/SharePanel';
 import TextField from '../../components/TextField';
 import PhoneLayout from '../../layouts/PhoneLayout';
 
@@ -19,6 +20,8 @@ interface Props {
     list: { id: number; name: string };
     items: Item[];
     bought: Item[];
+    members: string[];
+    join_url: string;
 }
 
 const boughtTime = new Intl.DateTimeFormat(undefined, {
@@ -28,8 +31,9 @@ const boughtTime = new Intl.DateTimeFormat(undefined, {
     minute: '2-digit',
 });
 
-export default function Show({ list, items, bought }: Props) {
+export default function Show({ list, items, bought, members, join_url }: Props) {
     const nameInput = useRef<HTMLInputElement>(null);
+    const [sharing, setSharing] = useState(false);
 
     return (
         <PhoneLayout>
@@ -43,7 +47,17 @@ export default function Show({ list, items, bought }: Props) {
                     </Link>
                     <h1 className="truncate font-serif text-3xl">{list.name}</h1>
                 </div>
+                <button
+                    type="button"
+                    aria-expanded={sharing}
+                    onClick={() => setSharing(!sharing)}
+                    className="shrink-0 rounded-lg border border-white/30 px-3 py-2 text-sm font-medium active:bg-white/10"
+                >
+                    {sharing ? 'Close' : 'Share'}
+                </button>
             </header>
+
+            {sharing && <SharePanel listName={list.name} joinUrl={join_url} members={members} />}
 
             <main className="flex grow flex-col gap-6 px-5 py-6">
                 <Form
