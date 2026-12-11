@@ -1,10 +1,14 @@
+pub mod bought_items;
 pub mod items;
+
+use std::cmp::Reverse;
 
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::json;
 
@@ -32,6 +36,22 @@ struct ItemRow {
     quantity: Option<String>,
     note: Option<String>,
     added_by: String,
+    bought_by: Option<String>,
+    bought_at: Option<Timestamp>,
+}
+
+impl From<Item> for ItemRow {
+    fn from(item: Item) -> Self {
+        Self {
+            id: item.id,
+            added_by: item.adder.name.clone(),
+            bought_by: item.buyer.as_ref().map(|buyer| buyer.name.clone()),
+            bought_at: item.bought_at,
+            name: item.name,
+            quantity: item.quantity,
+            note: item.note,
+        }
+    }
 }
 
 #[laravel::auth::page(home)]
@@ -60,27 +80,26 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn show(user: Authenticated<User>, list: List) -> laravel::Result<Page> {
     user.authorize(ListPolicy::view, &list).await?;
 
-    let items: Vec<ItemRow> = list
+    let (mut bought, to_buy): (Vec<Item>, Vec<Item>) = list
         .items()
-        .with(Item::adder)
+        .with((Item::adder, Item::buyer))
         .order_by(Item::id.desc())
         .get()
         .await?
         .into_iter()
-        .map(|item| ItemRow {
-            id: item.id,
-            added_by: item.adder.name.clone(),
-            name: item.name,
-            quantity: item.quantity,
-            note: item.note,
-        })
-        .collect();
+        .partition(|item| item.bought_at.is_some());
+
+    bought.sort_by_key(|item| Reverse(item.bought_at));
 
     head::merge(Head::new().title(&list.name));
 
     Ok(inertia::render(
         "Lists/Show",
-        props! { list => json!({ "id": list.id, "name": list.name }), items },
+        props! {
+            list => json!({ "id": list.id, "name": list.name }),
+            items => to_buy.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
+            bought => bought.into_iter().map(ItemRow::from).collect::<Vec<_>>(),
+        },
     ))
 }
 

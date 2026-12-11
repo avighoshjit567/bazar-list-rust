@@ -1,3 +1,5 @@
+pub mod bought;
+
 use laravel::model::create;
 use laravel::prelude::*;
 

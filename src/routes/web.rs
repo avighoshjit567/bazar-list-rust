@@ -16,6 +16,12 @@ pub fn routes(route: &mut Router) {
         route.post("/lists", lists::store);
         route.get("/lists/{list}", lists::show);
         route.post("/lists/{list}/items", lists::items::store);
+        route.delete("/lists/{list}/bought-items", lists::bought_items::destroy);
+
+        route.scope_bindings().group(|route| {
+            route.post("/lists/{list}/items/{item}/bought", lists::items::bought::store);
+            route.delete("/lists/{list}/items/{item}/bought", lists::items::bought::destroy);
+        });
         route.post("/logout", sessions::destroy);
     });
 
